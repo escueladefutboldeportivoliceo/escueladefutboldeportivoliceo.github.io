@@ -278,6 +278,8 @@
 .grupo-txt .item{box-shadow:none;border:1px solid #e6ece7;margin-top:8px}
 .it-txt small,.it-extra small{display:block;font-size:12px;font-weight:800;color:var(--suave);text-transform:uppercase;letter-spacing:.5px}
 .t-actual{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.btn-ig{flex:none;margin-left:auto;border:0;border-radius:14px;padding:8px 10px;min-width:64px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:20px;color:#fff;background:linear-gradient(45deg,#f09433,#dc2743 50%,#bc1888);cursor:pointer}
+.btn-ig small{font-size:10.5px;font-weight:800}
 </style>
 
 <script>
@@ -382,9 +384,11 @@ function pintar() {
       : `<div class="av" style="width:56px;height:56px;border-radius:12px;font-size:24px">${T.e}</div>`;
     const cuando = (p.tipo === 'evento' || p.tipo === 'partido') && p.fecha_evento ? fechaCL(p.fecha_evento) + (p.hora ? ' ' + p.hora : '') : 'Publicada ' + fechaCL(p.created_at);
     return `<div class="item" data-id="${p.id}" style="cursor:pointer">${thumb}
-      <div class="datos"><b>${h(p.titulo)}</b><span>${T.t} · ${h(cuando)}</span><span style="margin-top:4px">${estado}</span></div></div>`;
+      <div class="datos"><b>${h(p.titulo)}</b><span>${T.t} · ${h(cuando)}</span><span style="margin-top:4px">${estado}</span></div>
+      ${p.publicado ? `<button type="button" class="btn-ig" data-hist="${p.id}" aria-label="Crear historia para Instagram">📲<small>Instagram</small></button>` : ''}</div>`;
   }).join('');
-  $('lista').querySelectorAll('[data-id]').forEach(el => el.onclick = () => editor(PUBS.find(p => p.id === el.dataset.id)));
+  $('lista').querySelectorAll('[data-id]').forEach(el => el.onclick = e => { if (e.target.closest('[data-hist]')) return; editor(PUBS.find(p => p.id === el.dataset.id)); });
+  $('lista').querySelectorAll('[data-hist]').forEach(b => b.onclick = e => { e.stopPropagation(); historia(PUBS.find(p => p.id === b.dataset.hist)); });
 }
 
 // ---------- Fotos: se achican antes de subir ----------
@@ -814,15 +818,15 @@ async function dibujarHistoria(p) {
     c.fillStyle = 'rgba(242,194,48,.9)'; c.save(); c.translate(W - 60, -40); c.rotate(.35); c.fillRect(0, 0, 120, 900); c.restore();
   }
   // encabezado: escudo + nombre
-  if (escudo) { c.save(); c.beginPath(); c.arc(150, 330, 82, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.clip(); c.drawImage(escudo, 72, 252, 156, 156); c.restore(); }
+  if (escudo) { c.save(); c.beginPath(); c.arc(150, 260, 82, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.clip(); c.drawImage(escudo, 72, 182, 156, 156); c.restore(); }
   c.fillStyle = '#fff'; c.textBaseline = 'middle';
-  c.font = '600 34px Poppins, Arial'; c.fillText('ESCUELA DE FÚTBOL', 262, 300);
-  c.font = '52px Anton, Impact, Arial'; c.fillText('DEPORTIVO LICEO', 262, 356);
+  c.font = '600 34px Poppins, Arial'; c.fillText('ESCUELA DE FÚTBOL', 262, 230);
+  c.font = '52px Anton, Impact, Arial'; c.fillText('DEPORTIVO LICEO', 262, 286);
   // bloque inferior
   c.font = '700 70px Poppins, Arial';
   const tit = lineas(c, p.titulo, W - 160, 4);
   const resumen = (p.bajada || p.texto) ? (c.font = '500 40px Poppins, Arial', lineas(c, p.bajada || p.texto, W - 160, 3)) : [];
-  const zy = H - 330;
+  const zy = H - 400;
   const alto = 120 + tit.length * 84 + (p.fecha_evento ? 70 : 0) + (resumen.length ? 10 + resumen.length * 54 : 0);
   let y = zy - 150 - alto + 37;
   // pastilla de tipo
@@ -835,10 +839,10 @@ async function dibujarHistoria(p) {
   if (p.fecha_evento) { c.font = '600 42px Poppins, Arial'; c.fillStyle = '#F2C230'; c.fillText('🗓️ ' + fechaCL(p.fecha_evento) + (p.hora ? ' · ' + p.hora + ' h' : '') + (p.lugar ? ' · ' + p.lugar : ''), 80, y + 4); y += 70; }
   if (resumen.length) { y += 10; c.font = '500 40px Poppins, Arial'; c.fillStyle = 'rgba(255,255,255,.92)'; resumen.forEach(l => { c.fillText(l, 80, y); y += 54; }); }
   // zona para el sticker de enlace
-  c.setLineDash([18, 14]); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.roundRect(170, zy, W - 340, 150, 40); c.stroke(); c.setLineDash([]);
-  c.fillStyle = '#fff'; c.font = '700 40px Poppins, Arial'; c.textAlign = 'center';
+  c.setLineDash([18, 14]); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.roundRect(110, zy, W - 220, 210, 48); c.stroke(); c.setLineDash([]);
+  c.fillStyle = '#fff'; c.font = '700 44px Poppins, Arial'; c.textAlign = 'center';
   c.fillText('Toca el enlace para leer más 👇', W / 2, zy - 50);
-  c.font = '600 34px Poppins, Arial'; c.fillStyle = 'rgba(255,255,255,.8)'; c.fillText('(pon aquí el sticker de enlace)', W / 2, zy + 75);
+  c.font = '600 38px Poppins, Arial'; c.fillStyle = 'rgba(255,255,255,.8)'; c.fillText('(pon aquí el sticker de enlace)', W / 2, zy + 105);
   c.textAlign = 'left';
   return cv;
 }
