@@ -416,6 +416,7 @@ function editor(p) {
         <div class="seg" style="grid-auto-flow:row;grid-template-columns:1fr 1fr">${Object.entries(TIPOS).map(([k, T]) => `<label><input type="radio" name="tipo" value="${k}" ${p.tipo === k ? 'checked' : ''}><span>${T.e} ${T.t}</span></label>`).join('')}</div>
       </div>
       <label class="campo"><span>Título *</span><input class="inp" name="titulo" value="${h(p.titulo)}" maxlength="120" placeholder="Ej.: Se suspende el entrenamiento del lunes" required></label>
+      <label class="campo"><span>Bajada <small>(opcional)</small></span><textarea class="inp" name="bajada" rows="2" maxlength="300" placeholder="Resumen breve que va bajo el título">${h(p.bajada || '')}</textarea><small>Una o dos frases que resumen la noticia. Se muestra destacada bajo el título y en el carrusel del inicio.</small></label>
       <label class="campo"><span>Texto</span><textarea class="inp" name="texto" placeholder="Escribe aquí la información">${h(p.texto)}</textarea></label>
       <div class="campo"><span>Foto <small>(opcional)</small></span>
         <div id="fotoPrev">${p.imagen_url ? `<img src="${h(p.imagen_url)}" alt="" style="width:100%;border-radius:14px;max-height:260px;object-fit:cover">` : ''}</div>
@@ -423,6 +424,7 @@ function editor(p) {
           <label class="btn b-bo" style="position:relative">📷 ${p.imagen_url ? 'Cambiar' : 'Elegir'} foto<input type="file" accept="image/*" id="inFoto" style="position:absolute;inset:0;opacity:0"></label>
           <button class="btn b-bo" type="button" id="bQuitarFoto" ${p.imagen_url ? '' : 'hidden'}>Quitar foto</button>
         </div>
+        <label class="campo" style="margin-top:10px"><span>Pie de foto <small>(opcional)</small></span><input class="inp" name="pie_foto" maxlength="200" value="${h(p.pie_foto || '')}" placeholder="Ej.: Apoderados y profesores en Cancha Recrea"></label>
       </div>
       <div id="bloqueEvento">
         <div class="dosc">
@@ -482,7 +484,7 @@ function editor(p) {
       try {
         const esEv = ['evento', 'partido', 'logro'].includes(f.tipo.value);
         const fila = {
-          tipo: f.tipo.value, titulo, texto: f.texto.value.trim() || null, categoria: f.categoria.value || null,
+          tipo: f.tipo.value, titulo, texto: f.texto.value.trim() || null, bajada: f.bajada.value.trim() || null, pie_foto: f.pie_foto.value.trim() || null, categoria: f.categoria.value || null,
           fecha_evento: esEv ? (f.fecha_evento.value || null) : null, hora: esEv ? (f.hora.value || null) : null, lugar: esEv ? (f.lugar.value.trim() || null) : null,
           destacado: f.destacado.checked, publicado: f.publicado.value === '1', hasta: f.hasta.value || null, updated_at: new Date().toISOString()
         };
@@ -819,7 +821,7 @@ async function dibujarHistoria(p) {
   // bloque inferior
   c.font = '700 70px Poppins, Arial';
   const tit = lineas(c, p.titulo, W - 160, 4);
-  const resumen = p.texto ? (c.font = '500 40px Poppins, Arial', lineas(c, p.texto, W - 160, 3)) : [];
+  const resumen = (p.bajada || p.texto) ? (c.font = '500 40px Poppins, Arial', lineas(c, p.bajada || p.texto, W - 160, 3)) : [];
   const zy = H - 330;
   const alto = 120 + tit.length * 84 + (p.fecha_evento ? 70 : 0) + (resumen.length ? 10 + resumen.length * 54 : 0);
   let y = zy - 150 - alto + 37;
@@ -880,7 +882,7 @@ async function historia(p) {
 function compartir(p) {
   const T = TIPOS[p.tipo] || TIPOS.noticia;
   const cuando = p.fecha_evento ? '\n🗓️ ' + fechaCL(p.fecha_evento) + (p.hora ? ' · ' + p.hora : '') + (p.lugar ? ' · ' + p.lugar : '') : '';
-  const texto = T.e + ' *' + p.titulo + '*' + cuando + (p.texto ? '\n\n' + p.texto : '') + '\n\nMás información: ' + SITIO + '#/novedad/' + p.id + '\nEscuela de Fútbol Deportivo Liceo ⚽';
+  const texto = T.e + ' *' + p.titulo + '*' + cuando + (p.bajada ? '\n\n' + p.bajada : p.texto ? '\n\n' + p.texto : '') + '\n\nMás información: ' + SITIO + '#/novedad/' + p.id + '\nEscuela de Fútbol Deportivo Liceo ⚽';
   window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
 }
 
