@@ -798,30 +798,54 @@ function lineas(ctx, texto, ancho, max) {
   if (out.length > max) { out.length = max; out[max - 1] = out[max - 1].replace(/\s*\S*$/, '') + '…'; }
   return out;
 }
-async function dibujarHistoria(p) {
+async function dibujarHistoria(p, op) {
+  op = op || {};
   const W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   try { await document.fonts.ready; } catch (e) {}
   const T = TIPOS[p.tipo] || TIPOS.noticia;
-  const foto = await cargarImg(p.imagen_url);
+  const foto = op.foto !== undefined ? op.foto : await cargarImg(p.imagen_url);
   const escEl = document.querySelector('img[src^="data:image/png;base64"]');
   const escudo = escEl ? await cargarImg(escEl.src) : null;
+  // medidas del bloque de texto (para saber cuánto espacio queda para la foto)
+  c.font = '700 70px Poppins, Arial';
+  const titM = lineas(c, p.titulo, W - 160, 4);
+  c.font = '500 40px Poppins, Arial';
+  const resM = (p.bajada || p.texto) ? lineas(c, p.bajada || p.texto, W - 160, 3) : [];
+  const zyM = H - 400, altoM = 120 + titM.length * 84 + (p.fecha_evento ? 70 : 0) + (resM.length ? 10 + resM.length * 54 : 0);
+  const topTexto = zyM - 150 - altoM + 37 - 20;
+  const modo = op.modo || (foto && foto.width / foto.height > 0.9 ? 'completa' : 'llenar');
   // fondo
   const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#1f7a3a'); g.addColorStop(1, '#0b3318'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  if (foto) {
+  if (foto && modo === 'llenar') {
     const r = Math.max(W / foto.width, H / foto.height), fw = foto.width * r, fh = foto.height * r;
-    c.drawImage(foto, (W - fw) / 2, (H - fh) / 2, fw, fh);
+    const px = op.pos == null ? .5 : op.pos;
+    c.drawImage(foto, (W - fw) * px, (H - fh) / 2, fw, fh);
     const v = c.createLinearGradient(0, 0, 0, H);
     v.addColorStop(0, 'rgba(0,0,0,.45)'); v.addColorStop(.12, 'rgba(0,0,0,.5)'); v.addColorStop(.3, 'rgba(0,0,0,.05)'); v.addColorStop(.5, 'rgba(0,0,0,.25)'); v.addColorStop(1, 'rgba(6,30,14,.95)');
     c.fillStyle = v; c.fillRect(0, 0, W, H);
+  } else if (foto) {
+    // fondo: la misma foto difuminada
+    const r = Math.max(W / foto.width, H / foto.height), fw = foto.width * r, fh = foto.height * r;
+    c.save(); c.filter = 'blur(40px) brightness(.55) saturate(1.2)'; c.drawImage(foto, (W - fw) / 2 - 60, (H - fh) / 2 - 60, fw + 120, fh + 120); c.restore();
+    const v = c.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(6,30,14,.35)'); v.addColorStop(.6, 'rgba(6,30,14,.35)'); v.addColorStop(1, 'rgba(6,30,14,.95)');
+    c.fillStyle = v; c.fillRect(0, 0, W, H);
+    // foto completa, sin recortar a nadie
+    const bx = 50, by = 330, bw = W - 100, bh = Math.max(300, topTexto - by);
+    const r2 = Math.min(bw / foto.width, bh / foto.height), w2 = foto.width * r2, h2 = foto.height * r2;
+    const x2 = (W - w2) / 2, y2 = by + (bh - h2) / 2;
+    c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 40; c.shadowOffsetY = 14;
+    c.beginPath(); c.roundRect(x2, y2, w2, h2, 28); c.fillStyle = '#000'; c.fill(); c.restore();
+    c.save(); c.beginPath(); c.roundRect(x2, y2, w2, h2, 28); c.clip(); c.drawImage(foto, x2, y2, w2, h2); c.restore();
+    c.lineWidth = 6; c.strokeStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.roundRect(x2, y2, w2, h2, 28); c.stroke();
   } else {
     c.fillStyle = 'rgba(242,194,48,.9)'; c.save(); c.translate(W - 60, -40); c.rotate(.35); c.fillRect(0, 0, 120, 900); c.restore();
   }
   // encabezado: escudo + nombre
-  if (escudo) { c.save(); c.beginPath(); c.arc(150, 260, 82, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.clip(); c.drawImage(escudo, 72, 182, 156, 156); c.restore(); }
+  if (escudo) { c.save(); c.beginPath(); c.arc(150, 200, 82, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.clip(); c.drawImage(escudo, 72, 122, 156, 156); c.restore(); }
   c.fillStyle = '#fff'; c.textBaseline = 'middle';
-  c.font = '600 34px Poppins, Arial'; c.fillText('ESCUELA DE FÚTBOL', 262, 230);
-  c.font = '52px Anton, Impact, Arial'; c.fillText('DEPORTIVO LICEO', 262, 286);
+  c.font = '600 34px Poppins, Arial'; c.fillText('ESCUELA DE FÚTBOL', 262, 170);
+  c.font = '52px Anton, Impact, Arial'; c.fillText('DEPORTIVO LICEO', 262, 226);
   // bloque inferior
   c.font = '700 70px Poppins, Arial';
   const tit = lineas(c, p.titulo, W - 160, 4);
@@ -851,6 +875,7 @@ async function historia(p) {
   abrirHoja(`<h2>Historia para Instagram o Facebook</h2>
     <p class="sub">Imagen vertical lista para subir, con el enlace directo a esta noticia.</p>
     <div id="hPrev" style="text-align:center;margin:8px 0 14px"><p class="muted">Preparando imagen…</p></div>
+    <div id="hOpc" hidden style="margin:0 0 14px"></div>
     <ol style="margin:0 0 14px 20px;line-height:1.55;font-size:15px">
       <li>Toca <b>Compartir imagen</b> y elige <b>Instagram</b> o <b>Facebook</b> → <b>Historia</b>. Si no aparece, toca <b>Guardar imagen</b> y súbela desde la galería.</li>
       <li>Toca <b>Copiar enlace</b>.</li>
@@ -867,14 +892,33 @@ async function historia(p) {
       try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); }
       catch (e) { prompt('Copia este enlace:', url); }
     };
-    let cv;
-    try { cv = await dibujarHistoria(p); } catch (e) { hoja.querySelector('#hPrev').innerHTML = '<p class="muted">No se pudo crear la imagen.</p>'; return; }
-    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-    const purl = URL.createObjectURL(blob);
-    hoja.querySelector('#hPrev').innerHTML = `<img src="${purl}" alt="Vista previa de la historia" style="width:62%;max-width:260px;border-radius:16px;box-shadow:0 10px 26px -12px rgba(0,0,0,.45)">`;
-    const bajar = hoja.querySelector('#hBajar'); bajar.href = purl; bajar.hidden = false;
-    const file = new File([blob], 'historia-deportivo-liceo.png', { type: 'image/png' });
-    const bc = hoja.querySelector('#hCompartir'); bc.disabled = false;
+    const foto = await cargarImg(p.imagen_url);
+    const op = { foto, modo: foto && foto.width / foto.height > 0.9 ? 'completa' : 'llenar', pos: .5 };
+    const opc = hoja.querySelector('#hOpc');
+    if (foto) {
+      opc.hidden = false;
+      opc.innerHTML = `<div class="botones dos"><button type="button" class="btn" data-m="completa">👥 Foto completa</button><button type="button" class="btn" data-m="llenar">🖼️ Pantalla completa</button></div>
+        <label class="campo" id="hPosBox"><span>Mover la foto ↔</span><input type="range" id="hPos" min="0" max="100" value="50" style="width:100%"></label>
+        <p class="muted" style="margin:0">"Foto completa" muestra a todos sin recortar. "Pantalla completa" llena la historia, pero puede cortar los costados.</p>`;
+    }
+    let file = null, purl = null;
+    const bajar = hoja.querySelector('#hBajar'), bc = hoja.querySelector('#hCompartir');
+    const render = async () => {
+      opc.querySelectorAll('[data-m]').forEach(b => { b.className = 'btn ' + (b.dataset.m === op.modo ? 'b-am' : 'b-bo'); });
+      const pb = opc.querySelector('#hPosBox'); if (pb) pb.hidden = op.modo !== 'llenar';
+      let cv;
+      try { cv = await dibujarHistoria(p, op); } catch (e) { hoja.querySelector('#hPrev').innerHTML = '<p class="muted">No se pudo crear la imagen.</p>'; return; }
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+      if (purl) URL.revokeObjectURL(purl);
+      purl = URL.createObjectURL(blob);
+      hoja.querySelector('#hPrev').innerHTML = `<img src="${purl}" alt="Vista previa de la historia" style="width:62%;max-width:260px;border-radius:16px;box-shadow:0 10px 26px -12px rgba(0,0,0,.45)">`;
+      bajar.href = purl; bajar.hidden = false;
+      file = new File([blob], 'historia-deportivo-liceo.png', { type: 'image/png' });
+      bc.disabled = false;
+    };
+    opc.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { op.modo = b.dataset.m; render(); });
+    let tPos; const rp = opc.querySelector('#hPos'); if (rp) rp.oninput = () => { op.pos = rp.value / 100; clearTimeout(tPos); tPos = setTimeout(render, 120); };
+    await render();
     bc.onclick = async () => {
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try { await navigator.share({ files: [file] }); } catch (e) {}
